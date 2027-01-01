@@ -94,17 +94,84 @@ end
 
 Base.eltype(::VNGraph) = Cuint
 Base.zero(::Type{VNGraph}) = VNGraph(0)
-# Graphs.edges # TODO
-Graphs.edgetype(g::VNGraph) = Graphs.SimpleGraphs.SimpleEdge{eltype(g)}
-Graphs.has_edge(g::VNGraph,s,d) = graph_has_edge(g,s,d)
-Graphs.has_vertex(g::VNGraph,n::Integer) = 1≤n≤nnodes(g)
-# Graphs.inneighbors # TODO
+Graphs.edgetype(::VNGraph) = Graphs.SimpleGraphs.SimpleEdge{Cuint}
+Graphs.has_vertex(g::VNGraph,n::Integer) = 1 ≤ n ≤ nnodes(g)
 Graphs.is_directed(::Type{VNGraph}) = false
 Graphs.ne(g::VNGraph) = nedges(g)
 Graphs.nv(g::VNGraph) = nnodes(g)
-# Graphs.outneighbors # TODO
 Graphs.vertices(g::VNGraph) = 1:nnodes(g)
 
-Graphs.add_edge!(g::VNGraph, e::Graphs.SimpleGraphEdge) = graph_add_edge(g,e.src-1,e.dst-1)
+# The C library numbers vertices from zero; Graphs.jl numbers them from one.
+function Graphs.has_edge(g::VNGraph, s::Integer, d::Integer)
+    Graphs.has_vertex(g, s) && Graphs.has_vertex(g, d) || return false
+    return graph_has_edge(g, s - 1, d - 1) != 0
+end
+
+struct VNEdgeIterator
+    graph::VNGraph
+end
+
+Base.IteratorSize(::Type{VNEdgeIterator}) = Base.HasLength()
+Base.eltype(::Type{VNEdgeIterator}) = Graphs.SimpleGraphs.SimpleEdge{Cuint}
+Base.length(it::VNEdgeIterator) = Graphs.ne(it.graph)
+
+function Base.iterate(it::VNEdgeIterator, state=(1, 1))
+    g = it.graph
+    n = Int(Graphs.nv(g))
+    i, k = state
+
+    GC.@preserve g begin
+        data = unsafe_load(g.ptr)
+        while i ≤ n
+            degree = Int(unsafe_load(data.d, i))
+            if k > degree
+                i += 1
+                k = 1
+                continue
+            end
+
+            j = Int(unsafe_load(unsafe_load(data.a, i), k)) + 1
+            k += 1
+            # The adjacency list of an undirected graph contains both
+            # orientations. Emit each edge exactly once.
+            if i < j
+                return (Graphs.SimpleGraphs.SimpleEdge{Cuint}(i, j), (i, k))
+            end
+        end
+    end
+
+    return nothing
+end
+
+Graphs.edges(g::VNGraph) = VNEdgeIterator(g)
+
+function _vn_neighbors(g::VNGraph, v::Integer)
+    Graphs.has_vertex(g, v) || throw(BoundsError(g, v))
+    result = Vector{Cuint}(undef, Int(graph_node_degree(g, v - 1)))
+    GC.@preserve g begin
+        data = unsafe_load(g.ptr)
+        adjacency = unsafe_load(data.a, v)
+        for k in eachindex(result)
+            result[k] = unsafe_load(adjacency, k) + one(Cuint)
+        end
+    end
+    sort!(result)
+    return result
+end
+
+Graphs.outneighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
+Graphs.inneighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
+
+function Graphs.add_edge!(g::VNGraph, s::Integer, d::Integer)
+    Graphs.has_vertex(g, s) || throw(BoundsError(g, s))
+    Graphs.has_vertex(g, d) || throw(BoundsError(g, d))
+    s == d && return false
+    Graphs.has_edge(g, s, d) && return false
+    graph_add_edge(g, s - 1, d - 1)
+    return true
+end
+
+Graphs.add_edge!(g::VNGraph, e::Graphs.SimpleGraphEdge) =
+    Graphs.add_edge!(g, Graphs.src(e), Graphs.dst(e))
 
 end
