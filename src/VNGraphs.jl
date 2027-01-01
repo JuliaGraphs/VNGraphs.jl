@@ -104,16 +104,23 @@ Graphs.vertices(g::VNGraph) = Cuint(1):Cuint(nnodes(g))
 # The C library numbers vertices from zero; Graphs.jl numbers them from one.
 function Graphs.has_edge(g::VNGraph, s::Integer, d::Integer)
     Graphs.has_vertex(g, s) && Graphs.has_vertex(g, d) || return false
-    return graph_has_edge(g, s - 1, d - 1) != 0
+    return !iszero(graph_has_edge(g, s - 1, d - 1))
 end
 
-struct VNEdgeIterator
+# AbstractSimpleGraph's generic edge/tuple overloads can recurse through
+# edgetype(g)(x) unless the concrete graph handles edge values directly.
+Graphs.has_edge(g::VNGraph, e::Graphs.SimpleGraphEdge) =
+    Graphs.has_edge(g, Graphs.src(e), Graphs.dst(e))
+
+struct VNEdgeIterator <: Graphs.AbstractEdgeIter
     graph::VNGraph
 end
 
 Base.IteratorSize(::Type{VNEdgeIterator}) = Base.HasLength()
 Base.eltype(::Type{VNEdgeIterator}) = Graphs.SimpleGraphs.SimpleEdge{Cuint}
 Base.length(it::VNEdgeIterator) = Int(Graphs.ne(it.graph))
+Base.show(io::IO, it::VNEdgeIterator) = print(io, "VNEdgeIterator ", length(it))
+Base.in(e::Graphs.SimpleGraphEdge, it::VNEdgeIterator) = Graphs.has_edge(it.graph, e)
 
 function Base.iterate(it::VNEdgeIterator, state=(1, 1))
     g = it.graph
