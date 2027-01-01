@@ -113,7 +113,7 @@ end
 
 Base.IteratorSize(::Type{VNEdgeIterator}) = Base.HasLength()
 Base.eltype(::Type{VNEdgeIterator}) = Graphs.SimpleGraphs.SimpleEdge{Cuint}
-Base.length(it::VNEdgeIterator) = Graphs.ne(it.graph)
+Base.length(it::VNEdgeIterator) = Int(Graphs.ne(it.graph))
 
 function Base.iterate(it::VNEdgeIterator, state=(1, 1))
     g = it.graph
@@ -175,5 +175,18 @@ end
 
 Graphs.add_edge!(g::VNGraph, e::Graphs.SimpleGraphEdge) =
     Graphs.add_edge!(g, Graphs.src(e), Graphs.dst(e))
+
+function Graphs.add_vertex!(g::VNGraph)
+    graph_add_node(g)
+    return true
+end
+
+function Graphs.rem_edge!(g::VNGraph, s::Integer, d::Integer)
+    Graphs.has_vertex(g, s) && Graphs.has_vertex(g, d) || return false
+    return graph_del_edge(g, s - 1, d - 1) != 0
+end
+
+Graphs.rem_edge!(g::VNGraph, e::Graphs.SimpleGraphEdge) =
+    Graphs.rem_edge!(g, Graphs.src(e), Graphs.dst(e))
 
 end
