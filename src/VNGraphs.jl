@@ -69,42 +69,145 @@ graph_check_coloring(g::VNGraph) = Lib.graph_check_coloring(g)
 
 
 function Graphs.SimpleGraphs.SimpleGraph(vng::VNGraph)
-    n = nnodes(vng)
-    g = Graphs.SimpleGraphs.SimpleGraph{Int}(n)
+    n = Int(nnodes(vng))
+    fadjlist = Vector{Vector{Int}}(undef, n)
+
+    # Build Graphs.jl's adjacency lists in bulk instead of inserting each edge
+    # individually. very_nauty stores neighbors as zero-based Cuint values and
+    # stores an undirected self-loop twice; SimpleGraph stores it once.
     GC.@preserve vng begin
         data = unsafe_load(vng.ptr)
         for i in 1:n
-            for k in 1:unsafe_load(data.d, i)
-                j = unsafe_load(unsafe_load(data.a, i), k)+1
-                i<j && Graphs.add_edge!(g,i,j)
+            degree = Int(unsafe_load(data.d, i))
+            adjacency = unsafe_load(data.a, i)
+            neighbors = Vector{Int}(undef, degree)
+            for k in eachindex(neighbors)
+                neighbors[k] = Int(unsafe_load(adjacency, k)) + 1
             end
+            sort!(neighbors)
+            unique!(neighbors)
+            fadjlist[i] = neighbors
         end
     end
-    return g
+
+    return Graphs.SimpleGraphs.SimpleGraph{Int}(Int(nedges(vng)), fadjlist)
 end
 
 function VNGraph(g::Graphs.AbstractSimpleGraph)
+    Graphs.is_directed(g) &&
+        throw(ArgumentError("VNGraph supports undirected graphs only"))
     n = Graphs.nv(g)
     vng = VNGraph(n)
-    for (;src,dst) in Graphs.edges(g)
-        graph_add_edge(vng, src-1, dst-1)
+    for e in Graphs.edges(g)
+        graph_add_edge(vng, Graphs.src(e) - 1, Graphs.dst(e) - 1)
     end
     return vng
 end
 
 Base.eltype(::VNGraph) = Cuint
 Base.zero(::Type{VNGraph}) = VNGraph(0)
-# Graphs.edges # TODO
-Graphs.edgetype(g::VNGraph) = Graphs.SimpleGraphs.SimpleEdge{eltype(g)}
-Graphs.has_edge(g::VNGraph,s,d) = graph_has_edge(g,s,d)
-Graphs.has_vertex(g::VNGraph,n::Integer) = 1≤n≤nnodes(g)
-# Graphs.inneighbors # TODO
+Base.copy(g::VNGraph) = VNGraph(g)
+Graphs.edgetype(::VNGraph) = Graphs.SimpleGraphs.SimpleEdge{Cuint}
+Graphs.has_vertex(g::VNGraph,n::Integer) = 1 ≤ n ≤ nnodes(g)
 Graphs.is_directed(::Type{VNGraph}) = false
 Graphs.ne(g::VNGraph) = nedges(g)
 Graphs.nv(g::VNGraph) = nnodes(g)
-# Graphs.outneighbors # TODO
-Graphs.vertices(g::VNGraph) = 1:nnodes(g)
+Graphs.vertices(g::VNGraph) = Cuint(1):Cuint(nnodes(g))
 
-Graphs.add_edge!(g::VNGraph, e::Graphs.SimpleGraphEdge) = graph_add_edge(g,e.src-1,e.dst-1)
+# The C library numbers vertices from zero; Graphs.jl numbers them from one.
+function Graphs.has_edge(g::VNGraph, s::Integer, d::Integer)
+    Graphs.has_vertex(g, s) && Graphs.has_vertex(g, d) || return false
+    return !iszero(graph_has_edge(g, s - 1, d - 1))
+end
+
+# AbstractSimpleGraph's generic edge/tuple overloads can recurse through
+# edgetype(g)(x) unless the concrete graph handles edge values directly.
+Graphs.has_edge(g::VNGraph, e::Graphs.SimpleGraphEdge) =
+    Graphs.has_edge(g, Graphs.src(e), Graphs.dst(e))
+
+struct VNEdgeIterator <: Graphs.AbstractEdgeIter
+    graph::VNGraph
+end
+
+Base.IteratorSize(::Type{VNEdgeIterator}) = Base.HasLength()
+Base.eltype(::Type{VNEdgeIterator}) = Graphs.SimpleGraphs.SimpleEdge{Cuint}
+Base.length(it::VNEdgeIterator) = Int(Graphs.ne(it.graph))
+Base.show(io::IO, it::VNEdgeIterator) = print(io, "VNEdgeIterator ", length(it))
+Base.in(e::Graphs.SimpleGraphEdge, it::VNEdgeIterator) = Graphs.has_edge(it.graph, e)
+
+function Base.iterate(it::VNEdgeIterator, state=(1, 1))
+    g = it.graph
+    n = Int(Graphs.nv(g))
+    i, k = state
+
+    GC.@preserve g begin
+        data = unsafe_load(g.ptr)
+        while i ≤ n
+            degree = Int(unsafe_load(data.d, i))
+            if k > degree
+                i += 1
+                k = 1
+                continue
+            end
+
+            adjacency = unsafe_load(data.a, i)
+            neighbor_index = k
+            j = Int(unsafe_load(adjacency, neighbor_index)) + 1
+            k += 1
+            # The adjacency list of an undirected graph contains both
+            # orientations. Emit each edge exactly once.
+            if i < j || (i == j && (neighbor_index == 1 || unsafe_load(adjacency, neighbor_index - 1) != i - 1))
+                return (Graphs.SimpleGraphs.SimpleEdge{Cuint}(i, j), (i, k))
+            end
+        end
+    end
+
+    return nothing
+end
+
+Graphs.edges(g::VNGraph) = VNEdgeIterator(g)
+
+function _vn_neighbors(g::VNGraph, v::Integer)
+    Graphs.has_vertex(g, v) || throw(BoundsError(g, v))
+    result = Vector{Cuint}(undef, Int(graph_node_degree(g, v - 1)))
+    GC.@preserve g begin
+        data = unsafe_load(g.ptr)
+        adjacency = unsafe_load(data.a, v)
+        for k in eachindex(result)
+            result[k] = unsafe_load(adjacency, k) + one(Cuint)
+        end
+    end
+    sort!(result)
+    unique!(result) # very_nauty stores an undirected self-loop twice
+    return result
+end
+
+Graphs.outneighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
+Graphs.inneighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
+Graphs.neighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
+
+function Graphs.add_edge!(g::VNGraph, s::Integer, d::Integer)
+    Graphs.has_vertex(g, s) && Graphs.has_vertex(g, d) || return false
+    Graphs.has_edge(g, s, d) && return false
+    graph_add_edge(g, s - 1, d - 1)
+    return true
+end
+
+Graphs.add_edge!(g::VNGraph, e::Graphs.SimpleGraphEdge) =
+    Graphs.add_edge!(g, Graphs.src(e), Graphs.dst(e))
+
+function Graphs.add_vertex!(g::VNGraph)
+    nnodes(g) == typemax(Cuint) && return false
+    graph_add_node(g)
+    return true
+end
+
+function Graphs.rem_edge!(g::VNGraph, s::Integer, d::Integer)
+    Graphs.has_vertex(g, s) && Graphs.has_vertex(g, d) || return false
+    return graph_del_edge(g, s - 1, d - 1) != 0
+end
+
+Graphs.rem_edge!(g::VNGraph, e::Graphs.SimpleGraphEdge) =
+    Graphs.rem_edge!(g, Graphs.src(e), Graphs.dst(e))
 
 end
