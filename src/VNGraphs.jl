@@ -99,7 +99,7 @@ Graphs.has_vertex(g::VNGraph,n::Integer) = 1 ≤ n ≤ nnodes(g)
 Graphs.is_directed(::Type{VNGraph}) = false
 Graphs.ne(g::VNGraph) = nedges(g)
 Graphs.nv(g::VNGraph) = nnodes(g)
-Graphs.vertices(g::VNGraph) = 1:nnodes(g)
+Graphs.vertices(g::VNGraph) = Cuint(1):Cuint(nnodes(g))
 
 # The C library numbers vertices from zero; Graphs.jl numbers them from one.
 function Graphs.has_edge(g::VNGraph, s::Integer, d::Integer)
@@ -161,6 +161,7 @@ end
 
 Graphs.outneighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
 Graphs.inneighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
+Graphs.neighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
 
 function Graphs.add_edge!(g::VNGraph, s::Integer, d::Integer)
     Graphs.has_vertex(g, s) || throw(BoundsError(g, s))
