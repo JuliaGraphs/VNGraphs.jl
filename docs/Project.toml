@@ -1,0 +1,10 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
+VNGraphs = "82074f20-eae8-4dc7-b23b-c0e0f9981814"
+
+[sources]
+VNGraphs = {path = ".."}
+
+[compat]
+Documenter = "1"
