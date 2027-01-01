@@ -106,6 +106,7 @@ end
 
 Base.eltype(::VNGraph) = Cuint
 Base.zero(::Type{VNGraph}) = VNGraph(0)
+Base.copy(g::VNGraph) = VNGraph(g)
 Graphs.edgetype(::VNGraph) = Graphs.SimpleGraphs.SimpleEdge{Cuint}
 Graphs.has_vertex(g::VNGraph,n::Integer) = 1 ≤ n ≤ nnodes(g)
 Graphs.is_directed(::Type{VNGraph}) = false
@@ -196,6 +197,7 @@ Graphs.add_edge!(g::VNGraph, e::Graphs.SimpleGraphEdge) =
     Graphs.add_edge!(g, Graphs.src(e), Graphs.dst(e))
 
 function Graphs.add_vertex!(g::VNGraph)
+    nnodes(g) == typemax(Cuint) && return false
     graph_add_node(g)
     return true
 end
