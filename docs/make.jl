@@ -12,3 +12,8 @@ makedocs(
         "Home" => "index.md",
     ],
 )
+
+deploydocs(
+    repo = "github.com/JuliaGraphs/VNGraphs.jl.git",
+    push_preview = true,
+)
