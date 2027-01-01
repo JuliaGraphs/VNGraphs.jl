@@ -1,0 +1,71 @@
+@testitem "Graphs.jl AbstractGraph interface" begin
+    using VNGraphs
+    using Graphs
+    using GraphsInterfaceChecker
+    using Interfaces
+    using Test
+
+    graphs = VNGraph[
+        VNGraph(0),
+        VNGraph(1),
+        VNGraph(5),
+        begin
+            g = VNGraph(5)
+            add_edge!(g, 1, 2)
+            add_edge!(g, 2, 3)
+            add_edge!(g, 3, 4)
+            add_edge!(g, 4, 1)
+            g
+        end,
+        VNGraph(path_graph(8)),
+    ]
+
+    Interfaces.@implements AbstractGraphInterface VNGraph graphs
+    @test Interfaces.test(AbstractGraphInterface, VNGraph)
+end
+
+@testitem "VNGraph edge and neighbor API" begin
+    using VNGraphs
+    using Graphs
+    using Test
+
+    source = path_graph(5)
+    add_edge!(source, 1, 5)
+    g = VNGraph(source)
+
+    @test nv(g) == 5
+    @test ne(g) == 5
+    @test collect(vertices(g)) == collect(1:5)
+    @test has_edge(g, 1, 2)
+    @test has_edge(g, 2, 1)
+    @test has_edge(g, 1, 5)
+    @test !has_edge(g, 1, 3)
+    @test !has_edge(g, 0, 1)
+    @test !has_edge(g, 1, 6)
+
+    @test outneighbors(g, 1) == Cuint[2, 5]
+    @test inneighbors(g, 5) == Cuint[1, 4]
+
+    vn_edges = Set((src(e), dst(e)) for e in edges(g))
+    graph_edges = Set((src(e), dst(e)) for e in edges(source))
+    @test vn_edges == graph_edges
+    @test length(edges(g)) == ne(g)
+end
+
+@testitem "VNGraph mutation and conversion" begin
+    using VNGraphs
+    using Graphs
+    using Test
+
+    g = VNGraph(path_graph(4))
+    @test add_edge!(g, 1, 4)
+    @test !add_edge!(g, 1, 4)
+    @test !add_edge!(g, 2, 2)
+    @test has_edge(g, 1, 4)
+
+    roundtrip = Graphs.SimpleGraph(g)
+    @test nv(roundtrip) == nv(g)
+    @test ne(roundtrip) == ne(g)
+    @test Set((src(e), dst(e)) for e in edges(roundtrip)) ==
+          Set((src(e), dst(e)) for e in edges(g))
+end
