@@ -134,7 +134,7 @@ function Base.iterate(it::VNEdgeIterator, state=(1, 1))
             k += 1
             # The adjacency list of an undirected graph contains both
             # orientations. Emit each edge exactly once.
-            if i < j
+            if i ≤ j
                 return (Graphs.SimpleGraphs.SimpleEdge{Cuint}(i, j), (i, k))
             end
         end
@@ -164,9 +164,7 @@ Graphs.inneighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
 Graphs.neighbors(g::VNGraph, v::Integer) = _vn_neighbors(g, v)
 
 function Graphs.add_edge!(g::VNGraph, s::Integer, d::Integer)
-    Graphs.has_vertex(g, s) || throw(BoundsError(g, s))
-    Graphs.has_vertex(g, d) || throw(BoundsError(g, d))
-    s == d && return false
+    Graphs.has_vertex(g, s) && Graphs.has_vertex(g, d) || return false
     Graphs.has_edge(g, s, d) && return false
     graph_add_edge(g, s - 1, d - 1)
     return true
