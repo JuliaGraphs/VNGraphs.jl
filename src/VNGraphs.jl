@@ -130,11 +130,13 @@ function Base.iterate(it::VNEdgeIterator, state=(1, 1))
                 continue
             end
 
-            j = Int(unsafe_load(unsafe_load(data.a, i), k)) + 1
+            adjacency = unsafe_load(data.a, i)
+            neighbor_index = k
+            j = Int(unsafe_load(adjacency, neighbor_index)) + 1
             k += 1
             # The adjacency list of an undirected graph contains both
             # orientations. Emit each edge exactly once.
-            if i < j || (i == j && (k == 1 || unsafe_load(unsafe_load(data.a, i), k - 1) != i - 1))
+            if i < j || (i == j && (neighbor_index == 1 || unsafe_load(adjacency, neighbor_index - 1) != i - 1))
                 return (Graphs.SimpleGraphs.SimpleEdge{Cuint}(i, j), (i, k))
             end
         end
