@@ -66,6 +66,12 @@ end
     @test add_edge!(g, 2, 2)
     @test !add_edge!(g, 2, 2)
     @test has_edge(g, 1, 4)
+    @test rem_edge!(g, 1, 4)
+    @test !rem_edge!(g, 1, 4)
+    @test !has_edge(g, 1, 4)
+    @test add_vertex!(g)
+    @test nv(g) == 5
+    @test add_edge!(g, 1, 5)
 
     roundtrip = Graphs.SimpleGraph(g)
     @test nv(roundtrip) == nv(g)
