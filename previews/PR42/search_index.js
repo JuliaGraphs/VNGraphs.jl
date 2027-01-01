@@ -1,0 +1,3 @@
+var documenterSearchIndex = {"docs":
+[{"category":"section","location":"#VNGraphs.jl","page":"Home","text":"","title":"VNGraphs.jl"},{"category":"section","location":"#Convert-a-graph","page":"Home","text":"Use VNGraph to convert an undirected graph from Graphs.jl. This example converts a path with four vertices and checks that converting it back to a SimpleGraph preserves the vertices and edges.\n\njulia> using Graphs, VNGraphs\n\njulia> g = path_graph(4);\n\njulia> vng = VNGraph(g);\n\njulia> SimpleGraph(vng) == g\ntrue","title":"Convert a graph"},{"category":"type","location":"#VNGraphs.VNGraph","page":"Home","text":"Thin wrapper around the graph structure provided by the very_nauty C graph library.\n\n\n\n\n\n","title":"VNGraphs.VNGraph"}]
+}
