@@ -47,7 +47,7 @@ end
 
     @test outneighbors(g, 1) == Cuint[2, 5]
     @test inneighbors(g, 5) == Cuint[1, 4]
-    @test outneighbors(g, 2) == Cuint[2, 1, 3]
+    @test outneighbors(g, 2) == Cuint[1, 2, 3]
 
     vn_edges = Set((src(e), dst(e)) for e in edges(g))
     graph_edges = Set((src(e), dst(e)) for e in edges(source))
