@@ -69,25 +69,37 @@ graph_check_coloring(g::VNGraph) = Lib.graph_check_coloring(g)
 
 
 function Graphs.SimpleGraphs.SimpleGraph(vng::VNGraph)
-    n = nnodes(vng)
-    g = Graphs.SimpleGraphs.SimpleGraph{Int}(n)
+    n = Int(nnodes(vng))
+    fadjlist = Vector{Vector{Int}}(undef, n)
+
+    # Build Graphs.jl's adjacency lists in bulk instead of inserting each edge
+    # individually. very_nauty stores neighbors as zero-based Cuint values and
+    # stores an undirected self-loop twice; SimpleGraph stores it once.
     GC.@preserve vng begin
         data = unsafe_load(vng.ptr)
         for i in 1:n
-            for k in 1:unsafe_load(data.d, i)
-                j = unsafe_load(unsafe_load(data.a, i), k)+1
-                i≤j && Graphs.add_edge!(g,i,j)
+            degree = Int(unsafe_load(data.d, i))
+            adjacency = unsafe_load(data.a, i)
+            neighbors = Vector{Int}(undef, degree)
+            for k in eachindex(neighbors)
+                neighbors[k] = Int(unsafe_load(adjacency, k)) + 1
             end
+            sort!(neighbors)
+            unique!(neighbors)
+            fadjlist[i] = neighbors
         end
     end
-    return g
+
+    return Graphs.SimpleGraphs.SimpleGraph{Int}(Int(nedges(vng)), fadjlist)
 end
 
 function VNGraph(g::Graphs.AbstractSimpleGraph)
+    Graphs.is_directed(g) &&
+        throw(ArgumentError("VNGraph supports undirected graphs only"))
     n = Graphs.nv(g)
     vng = VNGraph(n)
-    for (;src,dst) in Graphs.edges(g)
-        graph_add_edge(vng, src-1, dst-1)
+    for e in Graphs.edges(g)
+        graph_add_edge(vng, Graphs.src(e) - 1, Graphs.dst(e) - 1)
     end
     return vng
 end
