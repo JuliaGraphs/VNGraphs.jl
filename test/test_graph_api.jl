@@ -41,6 +41,9 @@ end
     @test has_edge(g, 2, 1)
     @test has_edge(g, 1, 5)
     @test has_edge(g, 2, 2)
+    @test has_edge(g, Graphs.SimpleEdge(1, 2))
+    @test has_edge(g, (1, 2))
+    @test !has_edge(g, Graphs.SimpleEdge(1, 3))
     @test !has_edge(g, 1, 3)
     @test !has_edge(g, 0, 1)
     @test !has_edge(g, 1, 6)
@@ -53,6 +56,11 @@ end
     graph_edges = Set((src(e), dst(e)) for e in edges(source))
     @test vn_edges == graph_edges
     @test length(edges(g)) == ne(g)
+    @test first(edges(g)) in edges(g)
+    @test reverse(first(edges(g))) in edges(g)
+    @test !(Graphs.SimpleEdge(1, 3) in edges(g))
+    @test edges(VNGraph(0)) isa Graphs.AbstractEdgeIter
+    @test isempty(collect(edges(VNGraph(0))))
 end
 
 @testitem "VNGraph mutation and conversion" begin
