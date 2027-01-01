@@ -76,7 +76,7 @@ function Graphs.SimpleGraphs.SimpleGraph(vng::VNGraph)
         for i in 1:n
             for k in 1:unsafe_load(data.d, i)
                 j = unsafe_load(unsafe_load(data.a, i), k)+1
-                i<j && Graphs.add_edge!(g,i,j)
+                i≤j && Graphs.add_edge!(g,i,j)
             end
         end
     end
@@ -134,7 +134,7 @@ function Base.iterate(it::VNEdgeIterator, state=(1, 1))
             k += 1
             # The adjacency list of an undirected graph contains both
             # orientations. Emit each edge exactly once.
-            if i ≤ j
+            if i < j || (i == j && (k == 1 || unsafe_load(unsafe_load(data.a, i), k - 1) != i - 1))
                 return (Graphs.SimpleGraphs.SimpleEdge{Cuint}(i, j), (i, k))
             end
         end
@@ -156,6 +156,7 @@ function _vn_neighbors(g::VNGraph, v::Integer)
         end
     end
     sort!(result)
+    unique!(result) # very_nauty stores an undirected self-loop twice
     return result
 end
 
