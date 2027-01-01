@@ -31,20 +31,23 @@ end
 
     source = path_graph(5)
     add_edge!(source, 1, 5)
+    add_edge!(source, 2, 2)
     g = VNGraph(source)
 
     @test nv(g) == 5
-    @test ne(g) == 5
+    @test ne(g) == 6
     @test collect(vertices(g)) == collect(1:5)
     @test has_edge(g, 1, 2)
     @test has_edge(g, 2, 1)
     @test has_edge(g, 1, 5)
+    @test has_edge(g, 2, 2)
     @test !has_edge(g, 1, 3)
     @test !has_edge(g, 0, 1)
     @test !has_edge(g, 1, 6)
 
     @test outneighbors(g, 1) == Cuint[2, 5]
     @test inneighbors(g, 5) == Cuint[1, 4]
+    @test outneighbors(g, 2) == Cuint[2, 1, 3]
 
     vn_edges = Set((src(e), dst(e)) for e in edges(g))
     graph_edges = Set((src(e), dst(e)) for e in edges(source))
@@ -60,6 +63,7 @@ end
     g = VNGraph(path_graph(4))
     @test add_edge!(g, 1, 4)
     @test !add_edge!(g, 1, 4)
+    @test add_edge!(g, 2, 2)
     @test !add_edge!(g, 2, 2)
     @test has_edge(g, 1, 4)
 
