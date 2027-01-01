@@ -43,6 +43,8 @@ end
     @test has_edge(g, 2, 2)
     @test has_edge(g, Graphs.SimpleEdge(1, 2))
     @test has_edge(g, (1, 2))
+    @test copy(g) isa VNGraph
+    @test Graphs.SimpleGraph(copy(g)) == Graphs.SimpleGraph(g)
     @test !has_edge(g, Graphs.SimpleEdge(1, 3))
     @test !has_edge(g, 1, 3)
     @test !has_edge(g, 0, 1)
@@ -74,7 +76,7 @@ end
     @test add_edge!(g, 2, 2)
     @test !add_edge!(g, 2, 2)
     @test has_edge(g, 1, 4)
-    @test rem_edge!(g, 1, 4)
+    @test rem_edge!(g, Graphs.SimpleEdge(1, 4))
     @test !rem_edge!(g, 1, 4)
     @test !has_edge(g, 1, 4)
     @test add_vertex!(g)
