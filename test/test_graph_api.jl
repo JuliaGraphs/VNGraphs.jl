@@ -63,6 +63,22 @@ end
     @test !(Graphs.SimpleEdge(1, 3) in edges(g))
     @test edges(VNGraph(0)) isa Graphs.AbstractEdgeIter
     @test isempty(collect(edges(VNGraph(0))))
+
+    for n in 1:12
+        source = erdos_renyi(n, 0.25)
+        converted = VNGraph(source)
+        @test collect(edges(converted)) == collect(edges(source))
+        @test Graphs.SimpleGraph(converted) == source
+        for v in vertices(source)
+            @test outneighbors(converted, v) == outneighbors(source, v)
+            @test inneighbors(converted, v) == inneighbors(source, v)
+        end
+    end
+
+    for v in (-1, 0, 6)
+        @test_throws BoundsError outneighbors(g, v)
+        @test_throws BoundsError inneighbors(g, v)
+    end
 end
 
 @testitem "VNGraph mutation and conversion" begin
@@ -79,6 +95,10 @@ end
     @test rem_edge!(g, Graphs.SimpleEdge(1, 4))
     @test !rem_edge!(g, 1, 4)
     @test !has_edge(g, 1, 4)
+    @test !add_edge!(g, 0, 1)
+    @test !add_edge!(g, 1, 99)
+    @test !rem_edge!(g, 0, 1)
+    @test !rem_edge!(g, 1, 99)
     @test add_vertex!(g)
     @test nv(g) == 5
     @test add_edge!(g, 1, 5)
