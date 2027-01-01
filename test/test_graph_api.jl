@@ -86,4 +86,12 @@ end
     @test ne(roundtrip) == ne(g)
     @test Set((src(e), dst(e)) for e in edges(roundtrip)) ==
           Set((src(e), dst(e)) for e in edges(g))
+    @test roundtrip == Graphs.SimpleGraph(g)
+
+    with_loop = SimpleGraph(4)
+    add_edge!(with_loop, 1, 1)
+    add_edge!(with_loop, 1, 3)
+    add_edge!(with_loop, 2, 4)
+    @test Graphs.SimpleGraph(VNGraph(with_loop)) == with_loop
+    @test_throws ArgumentError VNGraph(SimpleDiGraph(3))
 end
